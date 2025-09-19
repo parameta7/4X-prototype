@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rise of Kingdoms Lite Prototype</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      margin: 0;
+      padding: 0;
+      color: #333;
+    }
+    header {
+      background: #444;
+      color: #fff;
+      padding: 10px;
+      text-align: center;
+    }
+    #resources, #buildings, #troops, #research, #map, #actions, #log {
+      padding: 10px;
+      margin: 10px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    h2 {
+      margin-top: 0;
+    }
+    button {
+      padding: 5px 10px;
+      margin: 2px;
+      cursor: pointer;
+      border-radius: 4px;
+      border: 1px solid #aaa;
+      background: #eee;
+    }
+    .building, .research-item, .troop {
+      margin: 5px 0;
+    }
+    #map canvas {
+      border: 1px solid #aaa;
+      background: #cfe0a9;
+    }
+    #log {
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 0.9em;
+      background: #fafafa;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Rise of Kingdoms Lite (Offline Prototype)</h1>
+  </header>
+
+  <section id="resources">
+    <h2>Resources</h2>
+    <p>Food: <span id="food">0</span> | Wood: <span id="wood">0</span> | Stone: <span id="stone">0</span> | Gold: <span id="gold">0</span> | Gems: <span id="gems">50</span></p>
+  </section>
+
+  <section id="buildings">
+    <h2>Buildings</h2>
+    <div class="building">Farm (Lvl <span id="farmLvl">1</span>) <button onclick="upgradeBuilding('farm')">Upgrade</button> <span id="farmCost"></span></div>
+    <div class="building">Lumber Mill (Lvl <span id="lumberLvl">1</span>) <button onclick="upgradeBuilding('lumber')">Upgrade</button> <span id="lumberCost"></span></div>
+    <div class="building">Quarry (Lvl <span id="quarryLvl">1</span>) <button onclick="upgradeBuilding('quarry')">Upgrade</button> <span id="quarryCost"></span></div>
+    <div class="building">Barracks (Lvl <span id="barracksLvl">1</span>) <button onclick="upgradeBuilding('barracks')">Upgrade</button> <span id="barracksCost"></span></div>
+    <div class="building">Academy (Lvl <span id="academyLvl">1</span>) <button onclick="upgradeBuilding('academy')">Upgrade</button> <span id="academyCost"></span></div>
+  </section>
+
+  <section id="troops">
+    <h2>Troops</h2>
+    <div class="troop">Infantry: <span id="infantry">0</span> <button onclick="trainTroop('infantry')">Train</button></div>
+    <div class="troop">Archers: <span id="archers">0</span> <button onclick="trainTroop('archers')">Train</button></div>
+    <div class="troop">Cavalry: <span id="cavalry">0</span> <button onclick="trainTroop('cavalry')">Train</button></div>
+  </section>
+
+  <section id="research">
+    <h2>Research</h2>
+    <div class="research-item">Agriculture (boosts food) <button onclick="researchTech('agriculture')">Research</button></div>
+    <div class="research-item">Forestry (boosts wood) <button onclick="researchTech('forestry')">Research</button></div>
+    <div class="research-item">Masonry (boosts stone) <button onclick="researchTech('masonry')">Research</button></div>
+    <div class="research-item">Military Tactics (boosts troop strength) <button onclick="researchTech('military')">Research</button></div>
+  </section>
+
+  <section id="map">
+    <h2>World Map</h2>
+    <canvas id="mapCanvas" width="300" height="200"></canvas><br>
+    <button onclick="exploreMap()">Explore</button>
+    <button onclick="battle()">Battle</button>
+  </section>
+
+  <section id="actions">
+    <h2>Actions</h2>
+    <button onclick="collectResources()">Collect Resources</button>
+    <button onclick="saveGame()">Save Game</button>
+    <button onclick="loadGame()">Load Game</button>
+    <button onclick="resetGame()">Reset Progress</button>
+  </section>
+
+  <section id="log">
+    <h2>Log</h2>
+    <div id="logContent"></div>
+  </section>
+
+  <script>
+    const state = {
+      food: 0, wood: 0, stone: 0, gold: 0, gems: 50,
+      buildings: { farm: 1, lumber: 1, quarry: 1, barracks: 1, academy: 1 },
+      troops: { infantry: 0, archers: 0, cavalry: 0 },
+      tech: { agriculture: false, forestry: false, masonry: false, military: false },
+      mapExplored: 0
+    };
+
+    const buildingCosts = {
+      farm: { food: 50, wood: 20 },
+      lumber: { wood: 50, stone: 20 },
+      quarry: { stone: 50, wood: 20 },
+      barracks: { wood: 50, stone: 30 },
+      academy: { wood: 40, stone: 40 }
+    };
+
+    function log(msg) {
+      const logContent = document.getElementById('logContent');
+      logContent.innerHTML = msg + '<br>' + logContent.innerHTML;
+    }
+
+    function updateUI() {
+      document.getElementById('food').textContent = state.food;
+      document.getElementById('wood').textContent = state.wood;
+      document.getElementById('stone').textContent = state.stone;
+      document.getElementById('gold').textContent = state.gold;
+      document.getElementById('gems').textContent = state.gems;
+
+      document.getElementById('farmLvl').textContent = state.buildings.farm;
+      document.getElementById('lumberLvl').textContent = state.buildings.lumber;
+      document.getElementById('quarryLvl').textContent = state.buildings.quarry;
+      document.getElementById('barracksLvl').textContent = state.buildings.barracks;
+      document.getElementById('academyLvl').textContent = state.buildings.academy;
+
+      document.getElementById('infantry').textContent = state.troops.infantry;
+      document.getElementById('archers').textContent = state.troops.archers;
+      document.getElementById('cavalry').textContent = state.troops.cavalry;
+
+      document.getElementById('farmCost').textContent = `Cost: ${buildingCosts.farm.food}F, ${buildingCosts.farm.wood}W`;
+      document.getElementById('lumberCost').textContent = `Cost: ${buildingCosts.lumber.wood}W, ${buildingCosts.lumber.stone}S`;
+      document.getElementById('quarryCost').textContent = `Cost: ${buildingCosts.quarry.stone}S, ${buildingCosts.quarry.wood}W`;
+      document.getElementById('barracksCost').textContent = `Cost: ${buildingCosts.barracks.wood}W, ${buildingCosts.barracks.stone}S`;
+      document.getElementById('academyCost').textContent = `Cost: ${buildingCosts.academy.wood}W, ${buildingCosts.academy.stone}S`;
+    }
+
+    function upgradeBuilding(name) {
+      const cost = buildingCosts[name];
+      if (state.food >= (cost.food||0) && state.wood >= (cost.wood||0) && state.stone >= (cost.stone||0)) {
+        state.food -= cost.food||0;
+        state.wood -= cost.wood||0;
+        state.stone -= cost.stone||0;
+        state.buildings[name]++;
+        buildingCosts[name].food = (cost.food||0) + 20;
+        buildingCosts[name].wood = (cost.wood||0) + 20;
+        buildingCosts[name].stone = (cost.stone||0) + 20;
+        log(`${name} upgraded to level ${state.buildings[name]}`);
+        updateUI();
+      } else {
+        log("Not enough resources");
+      }
+    }
+
+    function collectResources() {
+      let foodGain = state.buildings.farm * 10;
+      let woodGain = state.buildings.lumber * 10;
+      let stoneGain = state.buildings.quarry * 10;
+      if (state.tech.agriculture) foodGain *= 1.5;
+      if (state.tech.forestry) woodGain *= 1.5;
+      if (state.tech.masonry) stoneGain *= 1.5;
+      state.food += foodGain;
+      state.wood += woodGain;
+      state.stone += stoneGain;
+      state.gold += state.buildings.academy * 5;
+      log(`Collected resources: +${foodGain}F, +${woodGain}W, +${stoneGain}S, +${state.buildings.academy*5}G`);
+      updateUI();
+    }
+
+    function trainTroop(type) {
+      if (state.food >= 20 && state.wood >= 10) {
+        state.food -= 20;
+        state.wood -= 10;
+        state.troops[type] += state.buildings.barracks;
+        log(`Trained ${state.buildings.barracks} ${type}`);
+        updateUI();
+      } else {
+        log("Not enough resources to train troops");
+      }
+    }
+
+    function researchTech(tech) {
+      if (state.gold >= 100) {
+        state.gold -= 100;
+        state.tech[tech] = true;
+        log(`${tech} researched`);
+        updateUI();
+      } else {
+        log("Not enough gold");
+      }
+    }
+
+    function exploreMap() {
+      state.mapExplored++;
+      const ctx = document.getElementById('mapCanvas').getContext('2d');
+      ctx.fillStyle = 'green';
+      ctx.fillRect(Math.random()*280, Math.random()*180, 20, 20);
+      log("Explored new territory");
+    }
+
+    function battle() {
+      const totalTroops = state.troops.infantry + state.troops.archers + state.troops.cavalry;
+      if (totalTroops > 0) {
+        const win = Math.random() < 0.7;
+        if (win) {
+          state.gold += 50;
+          log("Battle won! Looted 50 gold");
+        } else {
+          state.troops.infantry = Math.max(0, state.troops.infantry-1);
+          state.troops.archers = Math.max(0, state.troops.archers-1);
+          state.troops.cavalry = Math.max(0, state.troops.cavalry-1);
+          log("Battle lost! Troops lost");
+        }
+        updateUI();
+      } else {
+        log("No troops to battle with");
+      }
+    }
+
+    function saveGame() {
+      localStorage.setItem('rokLiteSave', JSON.stringify(state));
+      log("Game saved");
+    }
+
+    function loadGame() {
+      const save = localStorage.getItem('rokLiteSave');
+      if (save) {
+        Object.assign(state, JSON.parse(save));
+        log("Game loaded");
+        updateUI();
+      } else {
+        log("No save found");
+      }
+    }
+
+    function resetGame() {
+      localStorage.removeItem('rokLiteSave');
+      location.reload();
+    }
+
+    updateUI();
+    setInterval(collectResources, 5000);
+  </script>
+</body>
+</html>
